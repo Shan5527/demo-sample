@@ -1,0 +1,6 @@
+{
+  "name": "Omni Residency Beverly Hills",
+  "description": "A luxury residential hotel on Wilshire Boulevard in Beverly Hills featuring interactive virtual suite tours and a seamless reservation system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

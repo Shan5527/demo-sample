@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated guest profile for Omni Residency Beverly Hills.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the guest."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Guest display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Verified guest email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Guest suite reservation record stored privately under the guest user path.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the reservation."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "confirmationCode": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 24,
+          "pattern": "^OMNI-BH-[A-Z0-9]{4,8}$",
+          "description": "Unique reservation confirmation reference."
+        },
+        "suiteId": {
+          "type": "string",
+          "enum": [
+            "wilshire-penthouse",
+            "garden-villa",
+            "rooftop-terrace",
+            "sanctuary-suite"
+          ],
+          "maxLength": 64,
+          "description": "Selected suite identifier."
+        },
+        "suiteName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display name of the selected suite."
+        },
+        "checkIn": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Check-in date in YYYY-MM-DD format."
+        },
+        "checkOut": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Check-out date in YYYY-MM-DD format."
+        },
+        "nights": {
+          "type": "integer",
+          "description": "Total number of nights (1 to 30)."
+        },
+        "guests": {
+          "type": "integer",
+          "description": "Total number of guests (1 to 6)."
+        },
+        "nightlyRate": {
+          "type": "integer",
+          "description": "Nightly rate in USD."
+        },
+        "enhancements": {
+          "type": "array",
+          "description": "Allowlisted optional stay enhancement IDs (max 6)."
+        },
+        "enhancementsTotal": {
+          "type": "integer",
+          "description": "Total enhancement cost in USD."
+        },
+        "taxesAndFees": {
+          "type": "integer",
+          "description": "Beverly Hills occupancy tax and service fees in USD."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Grand total reservation cost in USD."
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Primary guest full name."
+        },
+        "guestEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Primary guest email address."
+        },
+        "guestPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32,
+          "pattern": "^[0-9+\\-\\s()]{7,32}$",
+          "description": "Primary guest contact phone number."
+        },
+        "specialRequests": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional arrival or room preference notes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "cancelled"],
+          "maxLength": 20,
+          "description": "Reservation status. Terminal once cancelled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "confirmationCode",
+        "suiteId",
+        "suiteName",
+        "checkIn",
+        "checkOut",
+        "nights",
+        "guests",
+        "nightlyRate",
+        "enhancements",
+        "enhancementsTotal",
+        "taxesAndFees",
+        "totalAmount",
+        "guestName",
+        "guestEmail",
+        "guestPhone",
+        "specialRequests",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConciergeRequest": {
+      "title": "ConciergeRequest",
+      "description": "Private concierge inquiry submitted by an authenticated guest.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the inquiry."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "private-dining",
+            "spa-booking",
+            "chauffeur",
+            "event-inquiry",
+            "residence-tour",
+            "general"
+          ],
+          "maxLength": 40,
+          "description": "Topic category for the concierge desk."
+        },
+        "preferredDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Optional preferred date in YYYY-MM-DD format."
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Guest full name."
+        },
+        "guestEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Guest email address."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000,
+          "description": "Inquiry note for the concierge team."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["received", "closed"],
+          "maxLength": 20,
+          "description": "Request status. Terminal once closed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "topic",
+        "preferredDate",
+        "guestName",
+        "guestEmail",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private guest profile document isolated to the authenticated owner."
+    },
+    "/users/{userId}/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Private guest reservation records isolated under the guest profile."
+    },
+    "/users/{userId}/conciergeRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ConciergeRequest" },
+      "description": "Private guest concierge inquiries isolated under the guest profile."
+    }
+  }
+}

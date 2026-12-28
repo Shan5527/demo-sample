@@ -1,0 +1,299 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Helpers
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && val.size() <= 10 && val.matches('^(|\\d{4}-\\d{2}-\\d{2})$');
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReservation(data, userId, reservationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'confirmationCode', 'suiteId', 'suiteName',
+          'checkIn', 'checkOut', 'nights', 'guests', 'nightlyRate',
+          'enhancements', 'enhancementsTotal', 'taxesAndFees', 'totalAmount',
+          'guestName', 'guestEmail', 'guestPhone', 'specialRequests',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'confirmationCode', 'suiteId', 'suiteName',
+          'checkIn', 'checkOut', 'nights', 'guests', 'nightlyRate',
+          'enhancements', 'enhancementsTotal', 'taxesAndFees', 'totalAmount',
+          'guestName', 'guestEmail', 'guestPhone', 'specialRequests',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == reservationId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.confirmationCode is string
+        && data.confirmationCode.size() >= 12
+        && data.confirmationCode.size() <= 24
+        && data.confirmationCode.matches('^OMNI-BH-[A-Z0-9]{4,8}$')
+        && data.suiteId is string
+        && data.suiteId.size() <= 64
+        && data.suiteId in ['wilshire-penthouse', 'garden-villa', 'rooftop-terrace', 'sanctuary-suite']
+        && data.suiteName is string
+        && data.suiteName.size() >= 2
+        && data.suiteName.size() <= 100
+        && isValidDateString(data.checkIn)
+        && isValidDateString(data.checkOut)
+        && data.checkOut > data.checkIn
+        && data.nights is int
+        && data.nights >= 1
+        && data.nights <= 30
+        && data.guests is int
+        && data.guests >= 1
+        && data.guests <= 6
+        && data.nightlyRate is int
+        && data.nightlyRate >= 100
+        && data.nightlyRate <= 50000
+        && data.enhancements is list
+        && data.enhancements.size() <= 6
+        && data.enhancements.hasOnly([
+          'chauffeur-transfer',
+          'cabana-reservation',
+          'sommelier-pairing',
+          'spa-ritual',
+          'late-checkout',
+          'conservatory-tasting'
+        ])
+        && (data.enhancements.size() == 0 || data.enhancements[0] is string)
+        && data.enhancementsTotal is int
+        && data.enhancementsTotal >= 0
+        && data.enhancementsTotal <= 25000
+        && data.taxesAndFees is int
+        && data.taxesAndFees >= 0
+        && data.taxesAndFees <= 100000
+        && data.totalAmount is int
+        && data.totalAmount >= 100
+        && data.totalAmount <= 500000
+        && data.guestName is string
+        && data.guestName.size() >= 2
+        && data.guestName.size() <= 120
+        && isValidEmail(data.guestEmail)
+        && data.guestPhone is string
+        && data.guestPhone.size() >= 7
+        && data.guestPhone.size() <= 32
+        && data.guestPhone.matches('^[0-9+\\-\\s()]{7,32}$')
+        && data.specialRequests is string
+        && data.specialRequests.size() <= 500
+        && data.status is string
+        && data.status.size() <= 20
+        && data.status in ['confirmed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConciergeRequest(data, userId, requestId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'topic', 'preferredDate',
+          'guestName', 'guestEmail', 'message', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'topic', 'preferredDate',
+          'guestName', 'guestEmail', 'message', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == requestId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.topic is string
+        && data.topic.size() <= 40
+        && data.topic in ['private-dining', 'spa-booking', 'chauffeur', 'event-inquiry', 'residence-tour', 'general']
+        && isValidOptionalDateString(data.preferredDate)
+        && data.guestName is string
+        && data.guestName.size() >= 2
+        && data.guestName.size() <= 120
+        && isValidEmail(data.guestEmail)
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 1000
+        && data.status is string
+        && data.status.size() <= 20
+        && data.status in ['received', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules: /users/{userId}
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if false;
+
+      // ----------------------------------------------------------------
+      // Subcollection: /users/{userId}/reservations/{reservationId}
+      // ----------------------------------------------------------------
+      match /reservations/{reservationId} {
+        allow get: if isValidId(userId)
+          && isValidId(reservationId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(reservationId)
+          && isOwner(userId)
+          && isValidReservation(incoming(), userId, reservationId)
+          && incoming().status == 'confirmed'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(reservationId)
+          && isOwner(userId)
+          && isValidReservation(incoming(), userId, reservationId)
+          && existing().status == 'confirmed'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().confirmationCode == existing().confirmationCode
+          && incoming().suiteId == existing().suiteId
+          && incoming().suiteName == existing().suiteName
+          && incoming().checkIn == existing().checkIn
+          && incoming().checkOut == existing().checkOut
+          && incoming().nights == existing().nights
+          && incoming().guests == existing().guests
+          && incoming().nightlyRate == existing().nightlyRate
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Update stay notes or contact phone
+            (incoming().status == 'confirmed'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['specialRequests', 'guestPhone', 'updatedAt']))
+            ||
+            // Action: Cancel reservation (terminal state transition)
+            (incoming().status == 'cancelled'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        allow delete: if false;
+      }
+
+      // ----------------------------------------------------------------
+      // Subcollection: /users/{userId}/conciergeRequests/{requestId}
+      // ----------------------------------------------------------------
+      match /conciergeRequests/{requestId} {
+        allow get: if isValidId(userId)
+          && isValidId(requestId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(requestId)
+          && isOwner(userId)
+          && isValidConciergeRequest(incoming(), userId, requestId)
+          && incoming().status == 'received'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(requestId)
+          && isOwner(userId)
+          && isValidConciergeRequest(incoming(), userId, requestId)
+          && existing().status == 'received'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Close inquiry (terminal state transition)
+            (incoming().status == 'closed'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        allow delete: if false;
+      }
+    }
+  }
+}
